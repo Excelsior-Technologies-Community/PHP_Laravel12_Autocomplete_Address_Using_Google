@@ -1,59 +1,249 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# PHP_Laravel12_Autocomplete_Address_Using_Googl
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+# Step 1: Install Laravel 12 and Create PHP_Laravel12_Autocomplete_Address_Using_Google Project
+# STEP 2: Composer command (IMPORTANT)
+```php
+composer create-project laravel/laravel PHP_Laravel12_Autocomplete_Address_Using_Google
+```
 
-## About Laravel
+# Step 3 : Create controller command
+```php
+php artisan make:controller AddressController
+``` 
+```php
+<?php
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+namespace App\Http\Controllers;
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+/**
+ * Controller for handling address autocomplete functionality
+ * Uses OpenStreetMap's Nominatim API to search addresses specifically in Gujarat, India
+ */
+class AddressController extends Controller
+{
+    /**
+     * Display the address autocomplete view
+     * 
+     * This method simply returns the Blade view that contains
+     * the frontend autocomplete interface (input field + JavaScript)
+     * 
+     * @return \Illuminate\View\View
+     */
+    public function index()
+    {
+        return view('addressAutocomplete');
+    }
 
-## Learning Laravel
+    /**
+     * Search for addresses via AJAX request
+     * 
+     * Handles autocomplete search requests from frontend.
+     * Forces all searches to be limited to Gujarat, India for location accuracy.
+     * 
+     * @param Request $request - Contains 'q' parameter with search query
+     * @return \Illuminate\Http\JsonResponse - JSON array of address results
+     */
+    public function search(Request $request)
+    {
+        // Get search query from request and remove extra whitespace
+        $query = trim($request->q);
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+        // If query is empty, return empty JSON array to clear suggestions
+        if ($query === '') {
+            return response()->json([]);
+        }
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+        //  FORCE GUJARAT SEARCH
+        // Append 'Gujarat, India' to every search to restrict results
+        // This ensures all autocomplete results are from Gujarat only
+        $searchText = $query . ', Gujarat, India';
 
-## Laravel Sponsors
+        // Make HTTP GET request to OpenStreetMap Nominatim API
+        $response = Http::withHeaders([
+            // Custom User-Agent header (required by Nominatim policy)
+            'User-Agent' => 'Laravel Gujarat Address App'
+        ])->get('https://nominatim.openstreetmap.org/search', [
+            // Search query with Gujarat restriction
+            'q' => $searchText,
+            // Return response as JSON format
+            'format' => 'json',
+            // Include detailed address components (street, city, state, etc.)
+            'addressdetails' => 1,
+            // Limit results to maximum 10 suggestions
+            'limit' => 10
+        ]);
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+        // Return API response directly as JSON
+        // Contains array of objects with place_id, display_name, lat, lon, etc.
+        return response()->json($response->json());
+    }
+}
+``` 
+# Step 4 : Create Web.php route
+```php
+use App\Http\Controllers\AddressController;
 
-### Premium Partners
+Route::get('/address-autocomplete', [AddressController::class, 'index']);
+Route::get('/address-search', [AddressController::class, 'search']);
+``` 
+# Step 5 : Create Blade file into resource/view folder
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+# Resource/view/ addressAutocomplete.blade.php
+```php
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>FREE Address Autocomplete</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
 
-## Contributing
+    <!-- Bootstrap CSS for responsive styling and form components -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet">
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+    <!-- jQuery for DOM manipulation and AJAX requests -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 
-## Code of Conduct
+    <style>
+        /* Custom CSS for suggestion dropdown */
+        .suggestion-box {
+            border: 1px solid #ccc;
+            max-height: 220px;
+            overflow-y: auto;
+            background: #fff;
+            position: absolute;
+            width: 100%;
+            z-index: 999; /* Ensures dropdown appears above other elements */
+        }
+        
+        .suggestion-item {
+            padding: 10px;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .suggestion-item:hover {
+            background-color: #f0f0f0; /* Hover effect for better UX */
+        }
+    </style>
+</head>
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+<body>
+    <div class="container mt-5">
+        <!-- Page title -->
+        <h3 class="mb-3">FREE Address Autocomplete</h3>
 
-## Security Vulnerabilities
+        <!--  MAIN SEARCH INPUT WITH DROPDOWN -->
+        <div class="mb-3 position-relative">
+            <!-- Address input field - triggers autocomplete on typing -->
+            <input type="text"
+                   id="address"
+                   class="form-control"
+                   placeholder="Start typing address...">
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+            <!-- Suggestions dropdown (hidden by default) -->
+            <div id="suggestions" class="suggestion-box d-none"></div>
+        </div>
 
-## License
+        <!-- Coordinates display (read-only) -->
+        <div class="mb-3">
+            <label class="form-label">Latitude</label>
+            <input type="text" id="lat" class="form-control" readonly>
+        </div>
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+        <div class="mb-3">
+            <label class="form-label">Longitude</label>
+            <input type="text" id="lon" class="form-control" readonly>
+        </div>
+    </div>
+
+    <script>
+    $(document).ready(function () {
+        //  TRACK PREVIOUS AJAX REQUEST (prevents race conditions)
+        let xhr = null;
+
+        //  REAL-TIME AUTOCOMPLETE ON INPUT
+        $('#address').on('input', function () {
+            let query = $(this).val().trim();
+
+            // Clear suggestions if query is empty
+            if (query.length < 1) {
+                $('#suggestions').addClass('d-none').html('');
+                return;
+            }
+
+            //  CANCEL PREVIOUS REQUEST (debouncing technique)
+            // Prevents multiple overlapping requests when user types fast
+            if (xhr !== null) {
+                xhr.abort();
+            }
+
+            //  INSTANT UI FEEDBACK - Show loading state immediately
+            $('#suggestions')
+                .removeClass('d-none')
+                .html('<div class="suggestion-item">Searching...</div>');
+
+            //  NEW AJAX REQUEST TO LARAVEL CONTROLLER
+            xhr = $.ajax({
+                url: '/address-search', // Matches Laravel route
+                method: 'GET',
+                data: { q: query },     // Search query parameter
+                success: function (data) {
+                    // No results found
+                    if (!data.length) {
+                        $('#suggestions').html(
+                            '<div class="suggestion-item">No result</div>'
+                        );
+                        return;
+                    }
+
+                    //  BUILD SUGGESTIONS HTML
+                    let html = '';
+                    data.forEach(function (item) {
+                        html += `
+                            <div class="suggestion-item"
+                                 data-name="${item.display_name}"
+                                 data-lat="${item.lat}"
+                                 data-lon="${item.lon}">
+                                ${item.display_name}
+                            </div>
+                        `;
+                    });
+
+                    $('#suggestions').html(html);
+                },
+                error: function () {
+                    // Hide suggestions on error
+                    $('#suggestions').html('').addClass('d-none');
+                }
+            });
+        });
+
+        //  SUGGESTION CLICK HANDLER (dynamic events)
+        $(document).on('click', '.suggestion-item', function () {
+            // Safety check
+            if (!$(this).data('name')) return;
+
+            //  FILL FORM WITH SELECTED ADDRESS
+            $('#address').val($(this).data('name'));
+            $('#lat').val($(this).data('lat'));
+            $('#lon').val($(this).data('lon'));
+
+            // Hide dropdown
+            $('#suggestions').addClass('d-none').html('');
+        });
+    });
+    </script>
+</body>
+</html>
+``` 
+# Step 6 : Now run server in terminal 
+```php
+php artisan serve 
+```  
+# And Now Paste this Url in Browser http://127.0.0.1:8000/address-autocomplete
+
+<img width="1603" height="590" alt="image" src="https://github.com/user-attachments/assets/ae69945c-4296-4cf1-b0f2-0807bad72c0b" />
+<img width="1599" height="587" alt="image" src="https://github.com/user-attachments/assets/d443b590-d82c-4ad7-979e-388997a1d716" />
