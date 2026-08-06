@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Address;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
@@ -12,59 +13,84 @@ use Illuminate\Support\Facades\Http;
 class AddressController extends Controller
 {
     /**
-     * Display the address autocomplete view
-     * 
-     * This method simply returns the Blade view that contains
-     * the frontend autocomplete interface (input field + JavaScript)
-     * 
+     * Display the address autocomplete view with saved addresses
+     *
      * @return \Illuminate\View\View
      */
     public function index()
     {
-        return view('addressAutocomplete');
+        $addresses = Address::latest()->get();
+
+        return view('addressAutocomplete', compact('addresses'));
     }
 
     /**
      * Search for addresses via AJAX request
-     * 
+     *
      * Handles autocomplete search requests from frontend.
      * Forces all searches to be limited to Gujarat, India for location accuracy.
-     * 
+     *
      * @param Request $request - Contains 'q' parameter with search query
      * @return \Illuminate\Http\JsonResponse - JSON array of address results
      */
     public function search(Request $request)
     {
-        // Get search query from request and remove extra whitespace
         $query = trim($request->q);
 
-        // If query is empty, return empty JSON array to clear suggestions
         if ($query === '') {
             return response()->json([]);
         }
 
-        // 🔥 FORCE GUJARAT SEARCH
-        // Append 'Gujarat, India' to every search to restrict results
-        // This ensures all autocomplete results are from Gujarat only
         $searchText = $query . ', Gujarat, India';
 
-        // Make HTTP GET request to OpenStreetMap Nominatim API
         $response = Http::withHeaders([
-            // Custom User-Agent header (required by Nominatim policy)
             'User-Agent' => 'Laravel Gujarat Address App'
         ])->get('https://nominatim.openstreetmap.org/search', [
-            // Search query with Gujarat restriction
             'q' => $searchText,
-            // Return response as JSON format
             'format' => 'json',
-            // Include detailed address components (street, city, state, etc.)
             'addressdetails' => 1,
-            // Limit results to maximum 10 suggestions
             'limit' => 10
         ]);
 
-        // Return API response directly as JSON
-        // Contains array of objects with place_id, display_name, lat, lon, etc.
         return response()->json($response->json());
+    }
+
+    /**
+     * Store a selected address
+     *
+     * @param Request $request
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'full_address' => 'required|string|max:255',
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+        ]);
+
+        $address = Address::create($validated);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Address saved successfully',
+            'data' => $address,
+        ]);
+    }
+
+    /**
+     * Delete a saved address
+     *
+     * @param Address $address
+     * @return \Illuminate\Http\JsonResponse
+     */
+    public function destroy(Address $address)
+    {
+        $address->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Address deleted successfully',
+        ]);
     }
 }
