@@ -6,16 +6,11 @@ use App\Models\Address;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 
-/**
- * Controller for handling address autocomplete functionality
- * Uses OpenStreetMap's Nominatim API to search addresses specifically in Gujarat, India
- */
 class AddressController extends Controller
 {
     /**
-     * Display the address autocomplete view with saved addresses
-     *
-     * @return \Illuminate\View\View
+     * Display the address autocomplete page
+     * with all saved addresses.
      */
     public function index()
     {
@@ -25,13 +20,9 @@ class AddressController extends Controller
     }
 
     /**
-     * Search for addresses via AJAX request
+     * Search addresses using OpenStreetMap Nominatim.
      *
-     * Handles autocomplete search requests from frontend.
-     * Forces all searches to be limited to Gujarat, India for location accuracy.
-     *
-     * @param Request $request - Contains 'q' parameter with search query
-     * @return \Illuminate\Http\JsonResponse - JSON array of address results
+     * Searches specifically inside Gujarat, India.
      */
     public function search(Request $request)
     {
@@ -43,28 +34,90 @@ class AddressController extends Controller
 
         $searchText = $query . ', Gujarat, India';
 
-        $response = Http::withHeaders([
-            'User-Agent' => 'Laravel Gujarat Address App'
-        ])->get('https://nominatim.openstreetmap.org/search', [
-            'q' => $searchText,
-            'format' => 'json',
-            'addressdetails' => 1,
-            'limit' => 10
-        ]);
+        $response = Http::timeout(10)
+            ->withHeaders([
+                'User-Agent' => 'Laravel Gujarat Address App',
+                'Accept-Language' => 'en',
+            ])
+            ->get('https://nominatim.openstreetmap.org/search', [
+                'q' => $searchText,
+                'format' => 'json',
+                'addressdetails' => 1,
+                'limit' => 10,
+                'countrycodes' => 'in',
+            ]);
+
+        if (!$response->successful()) {
+            return response()->json([
+                'message' => 'Unable to search addresses right now.'
+            ], 502);
+        }
 
         return response()->json($response->json());
     }
 
     /**
-     * Store a selected address
+     * Reverse geocode latitude and longitude.
      *
-     * @param Request $request
-     * @return \Illuminate\Http\JsonResponse
+     * Used by the "Use My Current Location" feature.
+     */
+    public function reverseGeocode(Request $request)
+    {
+        $validated = $request->validate([
+            'latitude' => 'required|numeric|between:-90,90',
+            'longitude' => 'required|numeric|between:-180,180',
+        ]);
+
+        $response = Http::timeout(10)
+            ->withHeaders([
+                'User-Agent' => 'Laravel Gujarat Address App',
+                'Accept-Language' => 'en',
+            ])
+            ->get('https://nominatim.openstreetmap.org/reverse', [
+                'lat' => $validated['latitude'],
+                'lon' => $validated['longitude'],
+                'format' => 'json',
+                'addressdetails' => 1,
+                'zoom' => 18,
+            ]);
+
+        if (!$response->successful()) {
+            return response()->json([
+                'message' => 'Unable to find address for your current location.'
+            ], 502);
+        }
+
+        $data = $response->json();
+
+        if (empty($data) || empty($data['display_name'])) {
+            return response()->json([
+                'message' => 'No address could be found for your current location.'
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $data,
+        ]);
+    }
+
+    /**
+     * Store a selected address.
      */
     public function store(Request $request)
     {
         $validated = $request->validate([
             'full_address' => 'required|string|max:255',
+
+            'house_number' => 'nullable|string|max:100',
+            'road' => 'nullable|string|max:255',
+            'locality' => 'nullable|string|max:255',
+            'city' => 'nullable|string|max:255',
+            'district' => 'nullable|string|max:255',
+            'state' => 'nullable|string|max:255',
+            'postal_code' => 'nullable|string|max:20',
+            'country' => 'nullable|string|max:255',
+
             'latitude' => 'required|numeric|between:-90,90',
             'longitude' => 'required|numeric|between:-180,180',
         ]);
@@ -73,16 +126,13 @@ class AddressController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Address saved successfully',
+            'message' => 'Address saved successfully.',
             'data' => $address,
         ]);
     }
 
     /**
-     * Delete a saved address
-     *
-     * @param Address $address
-     * @return \Illuminate\Http\JsonResponse
+     * Delete a saved address.
      */
     public function destroy(Address $address)
     {
@@ -90,7 +140,7 @@ class AddressController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Address deleted successfully',
+            'message' => 'Address deleted successfully.',
         ]);
     }
 }
