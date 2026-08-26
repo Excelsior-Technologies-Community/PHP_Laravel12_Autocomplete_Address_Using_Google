@@ -8,7 +8,20 @@ class Address extends Model
 {
     protected $fillable = [
         'full_address',
+        'house_number',
+        'road',
+        'locality',
+        'city',
+        'district',
+        'state',
+        'postal_code',
+        'country',
         'latitude',
         'longitude',
+    ];
+
+    protected $casts = [
+        'latitude' => 'decimal:7',
+        'longitude' => 'decimal:7',
     ];
 }
