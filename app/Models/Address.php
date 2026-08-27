@@ -18,10 +18,12 @@ class Address extends Model
         'country',
         'latitude',
         'longitude',
+        'is_favorite',
     ];
 
     protected $casts = [
         'latitude' => 'decimal:7',
         'longitude' => 'decimal:7',
+        'is_favorite' => 'boolean',
     ];
 }
